@@ -25,7 +25,7 @@ export async function analyzeRepo(req, res) {
     const validFiles = files.filter(Boolean);
 
     // 3. build tree
-    const tree = buildFileTree(validFiles);
+    const tree = buildFileTree(validFiles.map(f=>f.path));
 
     // 4. response
     return res.status(200).json({
