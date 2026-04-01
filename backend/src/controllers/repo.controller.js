@@ -1,13 +1,7 @@
-import path from "path";
 import { cloneRepo } from "../services/git.service.js";
 import { scanFiles } from "../utils/filescanner.util.js";
 import { buildFileTree } from "../utils/buildtree.util.js";
 import { deleteRepo } from "../utils/deleterepo.util.js";
-function normalizePath(fullPath, repoPath) {
-  return fullPath
-    .replace(repoPath + path.sep, "")
-    .replace(/\\/g, "/");
-}
 
 export async function analyzeRepo(req, res) {
   let repoPath;
@@ -27,16 +21,16 @@ export async function analyzeRepo(req, res) {
     // 2. scan files
     const files = scanFiles(repoPath);
 
-    // ⚠️ BUG FIX: files already contain relative paths
-    const normalizedFiles = files.map((file) => file.path);
+    // ✅ ensure only valid paths (extra safety)
+    const validFiles = files.filter(Boolean);
 
     // 3. build tree
-    const tree = buildFileTree(normalizedFiles);
+    const tree = buildFileTree(validFiles);
 
     // 4. response
     return res.status(200).json({
-      totalFiles: normalizedFiles.length,
-      files: normalizedFiles,
+      totalFiles: validFiles.length,
+      files: validFiles,
       tree,
     });
 
@@ -48,11 +42,10 @@ export async function analyzeRepo(req, res) {
     });
 
   } finally {
-    // 👇 ALWAYS RUNS
     if (repoPath) {
       try {
-        // small delay helps on Windows
-        await new Promise(r => setTimeout(r, 100));
+        // small delay helps on Windows file locks
+        await new Promise((r) => setTimeout(r, 100));
 
         await deleteRepo(repoPath);
         console.log("Temp repo deleted:", repoPath);
